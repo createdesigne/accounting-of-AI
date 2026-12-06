@@ -9,3 +9,10 @@ tests
 node_modules
 server/node_modules
 dist
+
+**/.env
+**/.env.*
+*.local
+**/*.local
+__pycache__
+**/__pycache__
