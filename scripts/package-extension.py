@@ -9,6 +9,8 @@ from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 import sys
 
 FILES = [
+    "simpleBackground.js", "simpleTracker.js", "simpleContent.js", "simpleConversation.js",
+    "simplePopup.html", "simplePopup.js", "simplePopup.css", "qr.js", "THIRD_PARTY_LICENSES.txt",
     "manifest.json",
     "popup.html",
     "popup.js",

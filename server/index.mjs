@@ -1,3 +1,5 @@
+import { createLedgerService, createLedgerHandler } from './ledger.mjs';
+import { createRedisLedgerStorage, createMemoryLedgerStorage } from './ledger-storage.mjs';
 import { fileURLToPath } from 'node:url';
 import { createAiServer } from './app.mjs';
 import { createGeminiProvider } from './gemini.mjs';
@@ -12,7 +14,11 @@ if (production && !publicOrigin?.startsWith('https://')) throw new Error('Set PU
 const allowedOrigins = production ? [publicOrigin] : ['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5174', 'http://localhost:5174', `http://127.0.0.1:${port}`, `http://localhost:${port}`, ...(publicOrigin ? [publicOrigin] : [])];
 // Personal keys remain request scoped. Participant mode is enabled only when every
 // server-side research credential and persistent quota setting is valid.
-const server = createAiServer({ providerFactory: createGeminiProvider,
+const participantAccess = createResearchParticipantAccess(process.env);
+const ledgerStorage = !production && !process.env.VERCEL && process.env.LEDGER_DEVELOPMENT_MEMORY === 'true'
+  ? createMemoryLedgerStorage() : createRedisLedgerStorage(process.env);
+const ledgerHandler = createLedgerHandler({service: createLedgerService({storage: ledgerStorage, env: process.env, access: participantAccess, providerFactory: createGeminiProvider}), allowedOrigins});
+const server = createAiServer({ ledgerHandler, providerFactory: createGeminiProvider,
   participantAccess: createResearchParticipantAccess(process.env), allowedOrigins,
   staticHandler: createStaticHandler(fileURLToPath(new URL('../dist', import.meta.url))) });
 server.on('error', () => { console.error('AI server could not start. Check the port and settings.'); process.exitCode = 1; });

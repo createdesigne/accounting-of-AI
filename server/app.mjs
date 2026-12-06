@@ -20,7 +20,7 @@ const ERROR_STATUS = {
   NOT_AUTHENTICATED: 401, NOT_AUTHORIZED: 403,
 };
 
-export function createAiHandler({ provider = null, providerFactory = null, participantAccess = null, staticHandler = null, allowedOrigins = ['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5174', 'http://localhost:5174'], timeoutMs = 15000, maxConcurrent = 2 } = {}) {
+export function createAiHandler({ ledgerHandler = null, provider = null, providerFactory = null, participantAccess = null, staticHandler = null, allowedOrigins = ['http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:5174', 'http://localhost:5174'], timeoutMs = 15000, maxConcurrent = 2 } = {}) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60000 || !Number.isInteger(maxConcurrent) || maxConcurrent < 1 || maxConcurrent > 10) throw new AiError('INVALID_CONFIG');
   if (provider !== null && typeof provider?.rewrite !== 'function' && typeof provider?.analyzeWeekly !== 'function') throw new AiError('INVALID_CONFIG');
   if (participantAccess !== null && typeof participantAccess?.authorize !== 'function') throw new AiError('INVALID_CONFIG');
@@ -38,6 +38,7 @@ export function createAiHandler({ provider = null, providerFactory = null, parti
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Vary', 'Origin');
     const path = req.url?.split('?')[0];
+    if (ledgerHandler && path === '/api/ledger/rpc') return ledgerHandler(req, res);
     if (staticHandler && !path?.startsWith('/api/')) return staticHandler(req, res);
     const origin = req.headers.origin;
     if (origin !== undefined && !allowedOrigins.includes(origin)) return reply('FORBIDDEN');

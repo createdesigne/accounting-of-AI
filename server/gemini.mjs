@@ -1,3 +1,4 @@
+import { SUGGESTION_SCHEMA, ALLOCATION_INSTRUCTION, suggestion } from './ledger-contract.mjs';
 import { AiError, parseInput, parseResult } from './contract.mjs';
 import {
   createWeeklySuccessResponse,
@@ -158,6 +159,22 @@ export function createGeminiProvider({ apiKey, model, apiMethod = 'interactions'
     },
   });
   return {
+    async suggestAllocations(value, { signal } = {}) {
+      let data;
+      try {
+        data = apiMethod === 'interactions'
+          ? await client.interactions.create({ model, input: JSON.stringify(value), system_instruction: ALLOCATION_INSTRUCTION,
+              response_format: {type: 'text', mime_type: 'application/json', schema: SUGGESTION_SCHEMA},
+              generation_config: {max_output_tokens: 4096}, store: false, stream: false, background: false, automatic_continuation: false,
+            }, {signal: signal || AbortSignal.timeout(20000), timeout_ms: 20000, retries: {strategy: 'none'}})
+          : await client.models.generateContent({model, contents: JSON.stringify(value), config: {
+              systemInstruction: ALLOCATION_INSTRUCTION, responseMimeType: 'application/json', responseJsonSchema: SUGGESTION_SCHEMA,
+              maxOutputTokens: 4096, abortSignal: signal || AbortSignal.timeout(20000),
+            }});
+        const raw = apiMethod === 'interactions' ? extractInteractionText(data, 16000) : extractGenerateContentText(data, 16000);
+        return suggestion(JSON.parse(raw), value.messages);
+      } catch (error) { throw normalizeProviderError(error); }
+    },
     async rewrite(value, { signal } = {}) {
       const input = parseInput(value);
       if (!input) throw new AiError('INVALID_INPUT');

@@ -1,4 +1,21 @@
-# 私とAIの確定申告
+# 思考会計 — 時間の通帳
+
+スマホ用WebアプリとChrome拡張で、AIを使った時間を科目別に記帳します。新しい画面が標準表示です。
+
+- ChatGPTの最前面での利用を自動記録。タブを離れると停止し、30秒後にQRでスマホへ案内。
+- スマホでGeminiの配分案を確認し、複数科目・割合・コメントを確定して記帳。
+- 日付順の通帳、月内累計、記録修正、週の振り返り。保存先は運営側のRedis。
+- Geminiキーは運営者がサーバーに設定。利用者は初回の参加コードとPC連携のみ。
+
+本番: https://accounting-of-ai.vercel.app/accounting-of-AI/
+
+操作デモ: https://accounting-of-ai.vercel.app/accounting-of-AI/?demo=1 （架空データ・ブラウザ内保存）
+
+[本番設定・データ形式・旧データ移行](docs/simple-ledger.md) / [Chrome拡張の導入](chrome-extension/README.md)
+
+旧画面は `?legacy=1` で開けます。旧データは削除しません。週次v1の記録は新画面の「設定 → データとAI分析」から確認後にコピーできます。
+
+## 旧画面の構成と既存API
 
 AIとの会話を思考レシートにし、自分とAIの関係を帳簿・決算として振り返るReactアプリです。
 

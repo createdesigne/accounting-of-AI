@@ -78,8 +78,8 @@ class PackageExtensionTests(unittest.TestCase):
                 )
 
             PACKAGE_EXTENSION.validate_extracted_extension(source_dir)
-            (source_dir / "activityTracker.js").unlink()
-            with self.assertRaisesRegex(ValueError, "activityTracker.js"):
+            (source_dir / "simpleTracker.js").unlink()
+            with self.assertRaisesRegex(ValueError, "simpleTracker.js"):
                 PACKAGE_EXTENSION.validate_extracted_extension(source_dir)
 
 

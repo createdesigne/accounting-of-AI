@@ -208,6 +208,9 @@ test('manifest grants only ChatGPT and the explicit research bridge hosts needed
     'https://accounting-of-ai-git-codex-research-mvp-d25abe-accounting-of-ai.vercel.app/*',
     'https://accounting-of-ai-git-feature-research-mvp-accounting-of-ai.vercel.app/*',
     'http://localhost:5174/*',
+    'https://accounting-of-ai.vercel.app/*',
+    'http://localhost:8787/*',
+    'http://127.0.0.1:8787/*',
   ]);
   assert.equal(manifest.optional_host_permissions, undefined);
   assert.equal(manifest.host_permissions.includes('<all_urls>'), false);

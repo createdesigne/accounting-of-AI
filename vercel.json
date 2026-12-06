@@ -8,6 +8,10 @@
     "api/ai/*.mjs": {
       "maxDuration": 30,
       "supportsCancellation": true
+    },
+    "api/ledger/*.mjs": {
+      "maxDuration": 30,
+      "supportsCancellation": true
     }
   },
   "redirects": [

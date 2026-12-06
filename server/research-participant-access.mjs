@@ -35,6 +35,14 @@ export function createResearchParticipantAccess(env = {}, { fetchImpl = fetch, q
   const configuration = readConfiguration(env);
   return Object.freeze({
     available: configuration !== null,
+    async authorizeParticipant({ participantId, requestId, requestFingerprint, signal } = {}) {
+      if (!configuration) throw new ResearchParticipantAccessError('RESEARCH_SERVICE_UNAVAILABLE');
+      if (!configuration.participants.some(p => p.id === participantId)) throw new ResearchParticipantAccessError('INVALID_ACCESS_CODE');
+      if (typeof requestId !== 'string' || !requestId || requestId.length > 256 || !HASH_PATTERN.test(requestFingerprint || '')) throw new ResearchParticipantAccessError('INVALID_INPUT');
+      const allowed = await reserveQuota(configuration, participantId, requestId, requestFingerprint, signal, fetchImpl, quotaTimeoutMs);
+      if (!allowed) throw new ResearchParticipantAccessError('RESEARCH_LIMIT_REACHED');
+      return Object.freeze({apiKey: configuration.apiKey, model: configuration.model, apiMethod: configuration.apiMethod});
+    },
     async authorize({ accessCode, requestId, requestFingerprint, signal } = {}) {
       if (!configuration) throw new ResearchParticipantAccessError('RESEARCH_SERVICE_UNAVAILABLE');
       if (typeof accessCode !== 'string' || !CODE_PATTERN.test(accessCode)) {
@@ -64,7 +72,8 @@ export function hashResearchAccessCode(accessCode) {
   return createHash('sha256').update(accessCode, 'utf8').digest('hex');
 }
 
-function readConfiguration(env) {
+function readConfiguration(inputEnv) {
+  const env = {...inputEnv, UPSTASH_REDIS_REST_URL:inputEnv.UPSTASH_REDIS_REST_URL||inputEnv.KV_REST_API_URL, UPSTASH_REDIS_REST_TOKEN:inputEnv.UPSTASH_REDIS_REST_TOKEN||inputEnv.KV_REST_API_TOKEN};
   const names = [
     'RESEARCH_GEMINI_API_KEY', 'RESEARCH_PARTICIPANT_CODES_SHA256', 'RESEARCH_GEMINI_MODEL',
     'RESEARCH_PARTICIPANT_LIMIT', 'RESEARCH_GLOBAL_LIMIT', 'RESEARCH_QUOTA_NAMESPACE',
