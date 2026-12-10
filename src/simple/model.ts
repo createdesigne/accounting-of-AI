@@ -16,6 +16,13 @@ export function formatTime(seconds:number){const min=Math.floor(seconds/60),sec=
 export function monthKey(value:string){const d=new Date(value);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
 export function weekKey(value:string|Date){const d=new Date(value);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 export function aggregate(records:RecordV2[]){const sums=new Map<string,number>();for(const r of records.filter(r=>r.status==='booked'&&!r.deletedAt))for(const a of allocateSeconds(r.activeSeconds,r.allocations))sums.set(a.account,(sums.get(a.account)||0)+a.seconds);return [...sums].map(([account,seconds])=>({account,seconds}));}
+export function bookedRecords(ledger:Ledger){return ledger.records.filter(record=>!record.deletedAt&&record.status==='booked');}
+export function pendingRecords(ledger:Ledger){return ledger.records.filter(record=>!record.deletedAt&&record.status==='pending');}
+export function recordsInMonth(records:RecordV2[],month:string){return records.filter(record=>monthKey(record.endedAt)===month).sort((a,b)=>Date.parse(b.endedAt)-Date.parse(a.endedAt)||a.id.localeCompare(b.id));}
+export function recordsInWeek(records:RecordV2[],week:string){return records.filter(record=>weekKey(record.endedAt)===week);}
+export function totalRecordSeconds(records:RecordV2[]){return records.reduce((sum,record)=>sum+record.activeSeconds,0);}
+export function monthlySeconds(records:RecordV2[],months:string[]){return months.map(month=>totalRecordSeconds(recordsInMonth(records,month)));}
+export function weekdaySeconds(records:RecordV2[]){return Array.from({length:7},(_,index)=>records.filter(record=>(new Date(record.endedAt).getDay()+6)%7===index).reduce((sum,record)=>sum+record.activeSeconds,0));}
 export function migrateLegacyRecord(record:any,conversation:any=null):Omit<RecordV2,'id'|'version'|'proposal'|'deletedAt'|'schemaVersion'|'status'>{
  if(!record||typeof record.id!=='string'||!Number.isInteger(record.activeSeconds)||record.activeSeconds<1)throw Error('旧記録の時間を確認できません');
  const endedAt=record.endedAt||record.recordedAt;

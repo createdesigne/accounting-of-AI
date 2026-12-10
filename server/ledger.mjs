@@ -4,15 +4,23 @@ const hash=s=>createHash('sha256').update(s).digest('hex');
 const random=()=>randomBytes(32).toString('base64url');
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 export const emptyLedger=()=>({schemaVersion:2,revision:0,records:[],reflections:{}});
+export function participantEntries(env={}){
+ let parsed;try{parsed=JSON.parse(env.RESEARCH_PARTICIPANT_CODES_SHA256);}catch{return null}
+ if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return null;
+ const entries=Object.entries(parsed);
+ if(!entries.length||entries.length>100||entries.some(([id,digest])=>!/^[a-zA-Z0-9_-]{1,64}$/.test(id)||typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest))||new Set(entries.map(([,digest])=>digest)).size!==entries.length)return null;
+ return entries;
+}
 export function identify(env,code){
  if(typeof code!=='string'||! /^[\x21-\x7e]{20,128}$/.test(code))fail('INVALID_ACCESS_CODE',401);
- let entries;try{entries=Object.entries(JSON.parse(env.RESEARCH_PARTICIPANT_CODES_SHA256));}catch{fail('NOT_CONFIGURED',503)}
+ const entries=participantEntries(env);if(!entries)fail('NOT_CONFIGURED',503);
  const candidate=Buffer.from(hash(code),'hex');
- for(const [id,digest] of entries){if(/^[a-zA-Z0-9_-]{1,64}$/.test(id)&&typeof digest==='string'&&/^[a-f0-9]{64}$/.test(digest)&&timingSafeEqual(candidate,Buffer.from(digest,'hex')))return id;}
+ for(const [id,digest] of entries){if(timingSafeEqual(candidate,Buffer.from(digest,'hex')))return id;}
  fail('INVALID_ACCESS_CODE',401);
 }
 export function createLedgerService({storage,env={},access,providerFactory,now=()=>new Date()}={}) {
- const available=Boolean(storage&&env.RESEARCH_PARTICIPANT_CODES_SHA256);
+ const storageAvailable=Boolean(storage),participantCodesAvailable=Boolean(participantEntries(env));
+ const available=storageAvailable&&participantCodesAvailable;
  const read=async key=>{const raw=await storage.get(key);return raw?JSON.parse(raw):null;};
  async function ledger(owner){return await read('data:'+owner)||emptyLedger();}
  async function mutate(owner,change){
@@ -30,7 +38,7 @@ export function createLedgerService({storage,env={},access,providerFactory,now=(
  const recordOf=(state,id)=>{const r=state.records.find(r=>r.id===id&&!r.deletedAt);if(!r)fail('NOT_FOUND',404);return r;};
  async function receipt(s,id){const r=recordOf(await ledger(s.owner),id);if(s.role==='extension'&&r.deviceId!==s.deviceId)fail('FORBIDDEN',403);const ticket=random();await storage.set('ticket:'+hash(ticket),JSON.stringify({owner:s.owner,id}),900);return {ticket,record:{id:r.id,title:r.title,activeSeconds:r.activeSeconds,status:r.status},expiresAt:new Date(now().getTime()+900000).toISOString()};}
  return {available,async run(op,input={},token){
-  if(op==='health')return {available,aiAvailable:available&&Boolean(access?.available)};
+  if(op==='health')return {available,storageAvailable,participantCodesAvailable,aiAvailable:available&&Boolean(access?.available)};
   if(!available)fail('NOT_CONFIGURED',503);
   if(op==='login'){if(input.consent!==true)fail('CONSENT_REQUIRED');const owner=identify(env,input.code);return {token:await issue(owner,'web'),participantId:owner};}
   if(op==='pair-claim'){
