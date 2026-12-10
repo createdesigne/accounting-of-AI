@@ -6,7 +6,7 @@ Chrome拡張 v0.6.0 は ChatGPT を対象にします。初回にスマホで参
 
 ## 本番設定
 
-公開先は rintaro-chujos-projects/accounting-of-ai。秘密はVercelのProject Settings → Environment Variablesで設定します。
+公開先は `https://accounting-of-ai.vercel.app/accounting-of-AI/`。秘密はVercelのProject Settings → Environment Variablesで設定します。
 
 - `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`: 専用RedisのREST接続情報。
 - `RESEARCH_PARTICIPANT_CODES_SHA256`: `{"participant01":"参加コードのSHA256値"}` というJSON。参加コードは20文字以上のランダム値。本人へ安全に渡し、リポジトリへ保存しない。
@@ -16,7 +16,20 @@ Chrome拡張 v0.6.0 は ChatGPT を対象にします。初回にスマホで参
 - `RESEARCH_GEMINI_API_METHOD`: `generate-content` または `interactions`。
 - `RESEARCH_PARTICIPANT_LIMIT` / `RESEARCH_GLOBAL_LIMIT`: 正の整数。累積分析回数の上限（例: 200 / 2000）。失敗後の再試行も1回として計上します。名前空間を変えるまで自動リセットしません。
 
-Redisと参加コードがあれば手動記帳が利用可能です。Gemini設定が揃うとAI配分案が利用できます。いずれも未設定の場合は設定待ちを表示し、実保存に見せかけたメモリ保存には切り替えません。`?demo=1` は架空データだけを使う操作デモです。
+Redisと参加コードがあれば手動記帳が利用可能です。Gemini設定が揃うとAI配分案が利用できます。いずれも未設定の場合は設定待ちを表示し、実保存に見せかけたメモリ保存には切り替えません。`?demo=1` はVite開発サーバーでだけ有効です。本番ビルドでは無視され、架空データを表示しません。
+
+### 参加コードとVercel設定の切り分け
+
+`POST /api/ledger/rpc` へ `{"op":"health","input":{}}` を送ると、秘密値や参加者数を返さず次の真偽値だけを確認できます。
+
+| 応答 | 原因と確認箇所 |
+|---|---|
+| `storageAvailable: false` | Redis URL・トークン・`RESEARCH_QUOTA_NAMESPACE`の欠落または形式不正 |
+| `participantCodesAvailable: false` | `RESEARCH_PARTICIPANT_CODES_SHA256`の欠落、JSON不正、ID不正、64桁小文字SHA-256以外の値 |
+| 両方`true`で`INVALID_ACCESS_CODE` | Vercel設定自体は読み込めている。入力した平文コードと登録済みハッシュが一致しない |
+| `available: true`, `aiAvailable: false` | Redis記帳は利用可能。Gemini設定または利用上限サービスの設定を確認し、復旧までは本人が手動配分できる |
+
+参加コードは前後の空白を含まない20〜128文字の表示可能ASCII文字です。ハッシュはコードのUTF-8バイト列をそのままSHA-256へ渡した64桁の小文字16進数にします。Vercelの値はJSON全体を1つの環境変数として保存し、変更後は対象環境を再デプロイします。Production・Preview・Developmentの設定対象を取り違えないでください。
 
 Vercel MarketplaceのRedisが `KV_REST_API_URL` / `KV_REST_API_TOKEN` という名前を生成する場合は、アプリはその変数名も自動的に使用します。研究の本文保存用として専用DBを使用してください。
 
@@ -40,4 +53,4 @@ Redis内に `{ledger-v2:<namespace>}` の独立名前空間を追加します。
 
 拡張の配布ZIPは `python3 scripts/package-extension.py` で生成します。QRライブラリはqrcode 1.5.4 (MIT)のブラウザバンドルです。以前のpopup/tracker/bridgeは旧画面向け互換コードとして残りますが、現行manifestの記録経路はsimpleBackground/simpleContentです。
 
-本番デプロイ前に、単体テスト（Tokyo/Los Angeles）、型検査、本番ビルド、拡張ZIP検査を行います。実際のChatGPTページのDOM・拡張のChrome実機・Gemini実接続は別途検証が必要です。
+本番デプロイ前に、単体テスト（Tokyo/Los Angeles）、型検査、本番ビルド、拡張ZIP検査を行います。統合テストは、拡張由来のcapture payload、QR受取、Gemini提案、本人修正、Redis RESTアダプターへの保存、再ログイン、4タブ集計を同じ記録で検証します。実際のChatGPTページのDOM・拡張のChrome実機・実QRカメラ・Gemini実接続・Vercelから実Redisへの書き込みは別途検証が必要です。

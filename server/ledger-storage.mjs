@@ -2,10 +2,15 @@ import { randomBytes } from 'node:crypto';
 import { LedgerError } from './ledger-contract.mjs';
 const CAS=`local old=redis.call('GET',KEYS[1]); if (old or '')~=ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2]); return 1`;
 const RELEASE=`if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0`;
+export function redisLedgerConfiguration(env={}) {
+ const url=env.UPSTASH_REDIS_REST_URL||env.KV_REST_API_URL,token=env.UPSTASH_REDIS_REST_TOKEN||env.KV_REST_API_TOKEN,namespace=env.RESEARCH_QUOTA_NAMESPACE;
+ let parsed;try{parsed=new URL(url)}catch{return null}
+ if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||typeof token!=='string'||!/^[\x21-\x7e]{20,4096}$/.test(token)||! /^[a-zA-Z0-9_-]{1,64}$/.test(namespace||''))return null;
+ return {url:parsed.toString(),token,namespace};
+}
 export function createRedisLedgerStorage(env,fetchImpl=fetch) {
- const url=(env.UPSTASH_REDIS_REST_URL||env.KV_REST_API_URL), token=(env.UPSTASH_REDIS_REST_TOKEN||env.KV_REST_API_TOKEN), ns=env.RESEARCH_QUOTA_NAMESPACE;
- if(!url||!token||!/^https:\/\//.test(url)||! /^[a-zA-Z0-9_-]{1,64}$/.test(ns||''))return null;
- const prefix=`{ledger-v2:${ns}}:`;
+ const configuration=redisLedgerConfiguration(env);if(!configuration)return null;
+ const {url,token,namespace}=configuration,prefix=`{ledger-v2:${namespace}}:`;
  async function command(args){try{const r=await fetchImpl(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(args)});if(!r.ok)throw Error();const data=await r.json();if(data.error)throw Error();return data.result;}catch{throw new LedgerError('STORAGE_UNAVAILABLE',503)}}
  return {
   async get(key){return await command(['GET',prefix+key]);},
